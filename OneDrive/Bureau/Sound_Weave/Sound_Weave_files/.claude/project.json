@@ -1,0 +1,158 @@
+{
+  "name": "SoundWeave",
+  "description": "AI Music Generation API with Replicate Integration",
+  "version": "1.0.0",
+  "type": "REST API + CLI",
+  "status": "Production Ready",
+  "language": "JavaScript (Node.js)",
+  "framework": "Express.js",
+  "database": "Local JSON (data/metadata.json)",
+  "externalAPIs": [
+    {
+      "name": "Replicate API",
+      "model": "meta/musicgen",
+      "purpose": "Music generation"
+    }
+  ],
+  "structure": {
+    "src": "Source code",
+    "cli": "Command-line interface",
+    ".env": "Environment configuration",
+    ".claude": "Claude Code configuration"
+  },
+  "mainFiles": {
+    "server": "src/index.js",
+    "routes": "src/api/routes.js",
+    "services": "src/services/",
+    "config": "src/config/environment.js"
+  },
+  "keyFeatures": [
+    "Music generation via Replicate API",
+    "REST API with 7 endpoints",
+    "CLI tool with 6 commands",
+    "Rate limiting and validation",
+    "Local file storage and metadata",
+    "Error handling and logging",
+    "Security headers (Helmet, CORS)",
+    "Exponential backoff polling"
+  ],
+  "dependencies": [
+    "express",
+    "axios",
+    "joi",
+    "pino",
+    "cors",
+    "helmet",
+    "express-rate-limit",
+    "dotenv",
+    "uuid",
+    "yargs"
+  ],
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "NODE_ENV=development node --watch src/index.js",
+    "cli": "node cli/musicgen-cli.js",
+    "lint": "eslint src cli",
+    "format": "prettier --write \"src/**/*.js\" \"cli/**/*.js\""
+  },
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/api/generate",
+      "description": "Create music generation"
+    },
+    {
+      "method": "GET",
+      "path": "/api/list",
+      "description": "List generations with pagination"
+    },
+    {
+      "method": "GET",
+      "path": "/api/:id",
+      "description": "Get generation details"
+    },
+    {
+      "method": "GET",
+      "path": "/api/:id/download",
+      "description": "Download audio file"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/:id",
+      "description": "Delete generation"
+    },
+    {
+      "method": "GET",
+      "path": "/api/models",
+      "description": "List available models"
+    },
+    {
+      "method": "POST",
+      "path": "/api/health",
+      "description": "Health check"
+    }
+  ],
+  "cliCommands": [
+    "generate",
+    "list",
+    "get <id>",
+    "delete <id>",
+    "stats",
+    "models"
+  ],
+  "environment": {
+    "required": [
+      "REPLICATE_API_TOKEN"
+    ],
+    "optional": [
+      "NODE_ENV",
+      "PORT",
+      "STORAGE_PATH",
+      "MAX_PROMPT_LENGTH",
+      "MAX_GENERATION_DURATION",
+      "RATE_LIMIT_MAX_REQUESTS",
+      "LOG_LEVEL"
+    ]
+  },
+  "commands": {
+    "start-server": "Start the Express server",
+    "test-health": "Test API health endpoint",
+    "generate-music": "Create music generation",
+    "list-generations": "List all generations",
+    "get-generation": "Get specific generation details",
+    "view-logs": "View server logs"
+  },
+  "documentation": {
+    "instructions": ".claude/instructions.md",
+    "architecture": "ARCHITECTURE.md",
+    "verification": "ARCHITECTURE_VERIFICATION.md",
+    "diagrams": "ARCHITECTURE_DIAGRAMS.txt"
+  },
+  "storage": {
+    "location": "./data",
+    "audioFiles": "./data/generations/",
+    "metadata": "./data/metadata.json",
+    "maxFileSize": "50MB"
+  },
+  "performance": {
+    "generationTime": {
+      "small": "30-45 seconds",
+      "medium": "45-60 seconds",
+      "large": "60-90 seconds"
+    },
+    "storagePerGeneration": "2-3MB",
+    "apiResponseTime": "<100ms"
+  },
+  "security": {
+    "rateLimiting": "10 requests/minute",
+    "validation": "Joi schemas",
+    "cors": "localhost:3000",
+    "headers": "Helmet enabled",
+    "timeout": "120 seconds"
+  },
+  "repository": "https://github.com/fullmeo/SoundWeave",
+  "author": "Serigne",
+  "license": "MIT",
+  "createdAt": "2025-11-23",
+  "lastUpdated": "2025-11-23"
+}

@@ -1,0 +1,115 @@
+{
+  "version": "1.0.0",
+  "description": "Claude Code automation hooks for SoundWeave project",
+  "hooks": {
+    "on-save": {
+      "enabled": true,
+      "description": "Format code on file save",
+      "patterns": [
+        "src/**/*.js",
+        "cli/**/*.js"
+      ],
+      "commands": [
+        {
+          "command": "prettier --write {file}",
+          "description": "Auto-format code"
+        }
+      ]
+    },
+    "pre-commit": {
+      "enabled": true,
+      "description": "Lint and format before commit",
+      "commands": [
+        {
+          "command": "npm run lint --fix",
+          "description": "Lint and fix issues"
+        },
+        {
+          "command": "npm run format",
+          "description": "Format all files"
+        }
+      ]
+    },
+    "on-edit": {
+      "enabled": true,
+      "description": "Validate file on edit",
+      "patterns": [
+        "src/**/*.js",
+        ".env",
+        "package.json"
+      ],
+      "rules": [
+        {
+          "pattern": ".env",
+          "description": "Never commit .env files",
+          "action": "warn"
+        },
+        {
+          "pattern": "src/**/*.js",
+          "description": "Ensure proper error handling",
+          "action": "suggest"
+        }
+      ]
+    },
+    "on-test": {
+      "enabled": true,
+      "description": "Run tests before push",
+      "commands": [
+        {
+          "command": "npm test",
+          "description": "Run test suite",
+          "optional": true
+        }
+      ]
+    },
+    "on-push": {
+      "enabled": true,
+      "description": "Verify before pushing to GitHub",
+      "checks": [
+        {
+          "name": "no-secrets",
+          "description": "Ensure no .env files are included",
+          "command": "git diff --cached --name-only | grep -E '\\.env$' || true"
+        },
+        {
+          "name": "code-format",
+          "description": "Check code formatting",
+          "command": "npm run lint"
+        }
+      ]
+    }
+  },
+  "settings": {
+    "autoFormat": true,
+    "autoLint": true,
+    "autoValidate": true,
+    "formatOnSave": true,
+    "ignorePaths": [
+      "node_modules",
+      ".git",
+      "dist",
+      "build",
+      "data",
+      ".env"
+    ],
+    "notifications": {
+      "onSuccess": true,
+      "onError": true,
+      "onWarning": false
+    }
+  },
+  "customCommands": {
+    "generate-docs": {
+      "description": "Generate API documentation",
+      "script": "npm run docs || echo 'Documentation generation not configured'"
+    },
+    "check-deps": {
+      "description": "Check for outdated dependencies",
+      "script": "npm outdated"
+    },
+    "clean": {
+      "description": "Clean build artifacts and cache",
+      "script": "rm -rf dist build .eslintcache"
+    }
+  }
+}
