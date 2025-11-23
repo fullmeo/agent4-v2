@@ -2,15 +2,17 @@
 
 ## 🎵 Project Overview
 
-**SoundWeave** is a production-ready AI Music Generation API built with Node.js and Express.js, featuring Replicate API integration for meta/musicgen.
+**SoundWeave** is a production-ready **alternative to Udio** - AI Music Generation API built with Node.js and Express.js, featuring Meta's MusicGen via Replicate API with full download control and local storage.
 
 ### Quick Facts
 - **Type**: REST API + CLI Tool
+- **Alternative to**: Udio (with unrestricted downloads)
 - **Stack**: Node.js 18+, Express.js 4.18
-- **External API**: Replicate (meta/musicgen)
-- **Storage**: Local filesystem (/data)
+- **AI Model**: Meta's MusicGen (small, medium, large)
+- **External API**: Replicate (replicate.com)
+- **Storage**: Local filesystem (/data) - full control
 - **Port**: 3000
-- **Status**: ✅ Ready for development
+- **Status**: ✅ Production Ready
 
 ---
 

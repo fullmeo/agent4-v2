@@ -1,12 +1,13 @@
 {
   "name": "SoundWeave",
-  "description": "AI Music Generation API with Replicate Integration",
+  "description": "Production-ready alternative to Udio - AI Music Generation API using Meta's MusicGen via Replicate with full download control, REST API, CLI tool, and local storage",
   "version": "1.0.0",
-  "type": "REST API + CLI",
+  "type": "REST API + CLI Tool",
   "status": "Production Ready",
   "language": "JavaScript (Node.js)",
   "framework": "Express.js",
   "database": "Local JSON (data/metadata.json)",
+  "alternative_to": "Udio",
   "externalAPIs": [
     {
       "name": "Replicate API",

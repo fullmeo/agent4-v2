@@ -2,6 +2,8 @@
 
 ## 🚀 Quick Start
 
+**SoundWeave** - Production-ready alternative to Udio with full download control over AI-generated music using Meta's MusicGen.
+
 ### 1. First Time Setup
 ```bash
 cd /c/Users/diase/OneDrive/Bureau/Sound_Weave/Sound_Weave_files
