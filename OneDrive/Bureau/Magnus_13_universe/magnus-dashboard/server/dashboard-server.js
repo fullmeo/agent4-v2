@@ -56,8 +56,8 @@ class DashboardServer {
     this.setupWebSocket();
     // Setup additional API routes for Magnus integration
     setupApiRoutes(this.app, this.server, this.wss);
-    // Setup Magnus 14 API routes
-    setupMagnus14Routes(this.app);
+    // Setup Magnus 14 API routes with WebSocket broadcaster
+    setupMagnus14Routes(this.app, this.broadcast.bind(this));
   }
 
   /**

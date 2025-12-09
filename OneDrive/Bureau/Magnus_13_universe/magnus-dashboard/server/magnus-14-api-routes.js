@@ -4,6 +4,7 @@
  *
  * Base path: /api/magnus14
  * 11 endpoints total for full CRUD operations
+ * WebSocket event emission for real-time updates
  */
 
 import express from 'express';
@@ -21,6 +22,16 @@ import {
 } from './magnus-14-integration.js';
 
 const router = express.Router();
+
+// WebSocket broadcaster (will be injected by dashboard-server)
+let broadcast = null;
+
+/**
+ * Set the broadcast function for WebSocket events
+ */
+export function setBroadcaster(broadcastFn) {
+  broadcast = broadcastFn;
+}
 
 /**
  * Middleware: Error handler for all routes
@@ -49,6 +60,16 @@ router.post('/analyze', handleError(async (req, res) => {
     });
   }
 
+  // Emit analysis started event
+  if (broadcast) {
+    broadcast({
+      type: 'magnus14-analysis-started',
+      projectName: projectInput.projectName,
+      domain: projectInput.domain,
+      timestamp: Date.now()
+    });
+  }
+
   const result = await analyzeProjectWithMagnus14(projectInput);
 
   if (!result.success) {
@@ -56,6 +77,18 @@ router.post('/analyze', handleError(async (req, res) => {
       success: false,
       error: result.message,
       code: 'ANALYSIS_FAILED'
+    });
+  }
+
+  // Emit analysis completed event
+  if (broadcast) {
+    broadcast({
+      type: 'magnus14-analysis-completed',
+      projectId: result.projectId,
+      projectName: projectInput.projectName,
+      domain: projectInput.domain,
+      estimate: result.analysis?.finalEstimate,
+      timestamp: result.timestamp
     });
   }
 
@@ -183,6 +216,15 @@ router.post('/outcomes/:id', handleError(async (req, res) => {
     });
   }
 
+  // Emit outcome recording started event
+  if (broadcast) {
+    broadcast({
+      type: 'magnus14-outcome-started',
+      projectId: id,
+      timestamp: Date.now()
+    });
+  }
+
   const result = await recordProjectOutcome(id, actualOutcome);
 
   if (!result.success) {
@@ -191,6 +233,29 @@ router.post('/outcomes/:id', handleError(async (req, res) => {
       error: result.message,
       code: 'OUTCOME_RECORDING_FAILED'
     });
+  }
+
+  // Emit outcome recorded event with learning data
+  if (broadcast) {
+    broadcast({
+      type: 'magnus14-outcome-recorded',
+      projectId: result.projectId,
+      accuracy: result.outcome?.accuracy,
+      learnings: result.outcome?.learnings || [],
+      timestamp: result.timestamp
+    });
+  }
+
+  // Emit accuracy updated event
+  if (broadcast) {
+    const metrics = getAccuracyMetrics();
+    if (metrics.success) {
+      broadcast({
+        type: 'magnus14-accuracy-updated',
+        metrics: metrics.data,
+        timestamp: Date.now()
+      });
+    }
   }
 
   res.json({
@@ -431,7 +496,13 @@ router.use((err, req, res, next) => {
  * Setup Magnus 14 API routes
  * Called from dashboard-server.js
  */
-export function setupMagnus14Routes(app) {
+export function setupMagnus14Routes(app, broadcastFn) {
+  // Set the broadcaster for WebSocket events
+  if (broadcastFn) {
+    setBroadcaster(broadcastFn);
+    console.log('✅ Magnus 14 WebSocket broadcaster registered');
+  }
+
   app.use('/api/magnus14', router);
   console.log('✅ Magnus 14 API routes registered');
 }
