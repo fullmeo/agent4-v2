@@ -17,6 +17,8 @@ import {
   generateReport,
   getAllProjects,
   getAllOutcomes,
+  getProjectsCount,
+  getOutcomesCount,
   getDomainParameters,
   getMagnus14Status
 } from './magnus-14-integration.js';
@@ -34,7 +36,8 @@ export function setBroadcaster(broadcastFn) {
 }
 
 /**
- * Middleware: Error handler for all routes
+ * Middleware: Error handler for async route handlers
+ * Wraps async functions to catch promise rejections
  */
 const handleError = (fn) => (req, res, next) => {
   Promise.resolve(fn(req, res, next)).catch(next);
@@ -105,9 +108,10 @@ router.post('/analyze', handleError(async (req, res) => {
  * List all analyzed projects
  * Query params: ?domain=music&limit=10&offset=0
  */
-router.get('/projects', (req, res) => {
+router.get('/projects', handleError(async (req, res) => {
+  const { domain, limit = 50, offset = 0 } = req.query;
+
   try {
-    const { domain, limit = 50, offset = 0 } = req.query;
     let projects = getAllProjects();
 
     // Filter by domain if specified
@@ -139,36 +143,28 @@ router.get('/projects', (req, res) => {
       code: 'LIST_FAILED'
     });
   }
-});
+}));
 
 /**
  * GET /api/magnus14/projects/:id
  * Get specific project analysis
  */
-router.get('/projects/:id', (req, res) => {
-  try {
-    const analysis = getProjectAnalysis(req.params.id);
+router.get('/projects/:id', handleError(async (req, res) => {
+  const analysis = getProjectAnalysis(req.params.id);
 
-    if (!analysis) {
-      return res.status(404).json({
-        success: false,
-        error: 'Project not found',
-        code: 'NOT_FOUND'
-      });
-    }
-
-    res.json({
-      success: true,
-      data: analysis
-    });
-  } catch (error) {
-    res.status(500).json({
+  if (!analysis) {
+    return res.status(404).json({
       success: false,
-      error: error.message,
-      code: 'RETRIEVAL_FAILED'
+      error: 'Project not found',
+      code: 'NOT_FOUND'
     });
   }
-});
+
+  res.json({
+    success: true,
+    data: analysis
+  });
+}));
 
 /**
  * DELETE /api/magnus14/projects/:id
@@ -176,24 +172,16 @@ router.get('/projects/:id', (req, res) => {
  * Note: Current implementation doesn't support deletion,
  * but endpoint exists for API completeness
  */
-router.delete('/projects/:id', (req, res) => {
-  try {
-    // Current implementation: projects are immutable once created
-    // Future: implement file deletion
-    res.status(501).json({
-      success: false,
-      error: 'Deletion not yet implemented',
-      code: 'NOT_IMPLEMENTED',
-      note: 'Projects are immutable in current version'
-    });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: error.message,
-      code: 'DELETE_FAILED'
-    });
-  }
-});
+router.delete('/projects/:id', handleError(async (req, res) => {
+  // Current implementation: projects are immutable once created
+  // Future: implement file deletion
+  res.status(501).json({
+    success: false,
+    error: 'Deletion not yet implemented',
+    code: 'NOT_IMPLEMENTED',
+    note: 'Projects are immutable in current version'
+  });
+}));
 
 /**
  * OUTCOME & LEARNING ENDPOINTS
@@ -272,31 +260,23 @@ router.post('/outcomes/:id', handleError(async (req, res) => {
  * GET /api/magnus14/outcomes/:id
  * Get outcome record for specific project
  */
-router.get('/outcomes/:id', (req, res) => {
-  try {
-    const outcomes = getAllOutcomes();
-    const outcome = outcomes.find(o => o.projectId === req.params.id);
+router.get('/outcomes/:id', handleError(async (req, res) => {
+  const outcomes = getAllOutcomes();
+  const outcome = outcomes.find(o => o.projectId === req.params.id);
 
-    if (!outcome) {
-      return res.status(404).json({
-        success: false,
-        error: 'No outcome recorded for this project',
-        code: 'NOT_FOUND'
-      });
-    }
-
-    res.json({
-      success: true,
-      data: outcome
-    });
-  } catch (error) {
-    res.status(500).json({
+  if (!outcome) {
+    return res.status(404).json({
       success: false,
-      error: error.message,
-      code: 'RETRIEVAL_FAILED'
+      error: 'No outcome recorded for this project',
+      code: 'NOT_FOUND'
     });
   }
-});
+
+  res.json({
+    success: true,
+    data: outcome
+  });
+}));
 
 /**
  * METRICS & INTELLIGENCE ENDPOINTS
@@ -306,121 +286,89 @@ router.get('/outcomes/:id', (req, res) => {
  * GET /api/magnus14/accuracy
  * Get overall prediction accuracy metrics
  */
-router.get('/accuracy', (req, res) => {
-  try {
-    const metrics = getAccuracyMetrics();
+router.get('/accuracy', handleError(async (req, res) => {
+  const metrics = getAccuracyMetrics();
 
-    if (!metrics.success) {
-      return res.status(500).json({
-        success: false,
-        error: metrics.message,
-        code: 'METRICS_FAILED'
-      });
-    }
-
-    res.json({
-      success: true,
-      data: metrics.data,
-      timestamp: metrics.timestamp
-    });
-  } catch (error) {
-    res.status(500).json({
+  if (!metrics.success) {
+    return res.status(500).json({
       success: false,
-      error: error.message,
+      error: metrics.message,
       code: 'METRICS_FAILED'
     });
   }
-});
+
+  res.json({
+    success: true,
+    data: metrics.data,
+    timestamp: metrics.timestamp
+  });
+}));
 
 /**
  * GET /api/magnus14/domains
  * Get list of learned domains with parameters
  */
-router.get('/domains', (req, res) => {
-  try {
-    const projects = getAllProjects();
-    const domains = {};
+router.get('/domains', handleError(async (req, res) => {
+  const projects = getAllProjects();
+  const domains = {};
 
-    projects.forEach(p => {
-      if (!domains[p.domain]) {
-        domains[p.domain] = {
-          domain: p.domain,
-          projectCount: 0,
-          parameters: getDomainParameters(p.domain)
-        };
-      }
-      domains[p.domain].projectCount++;
-    });
+  projects.forEach(p => {
+    if (!domains[p.domain]) {
+      domains[p.domain] = {
+        domain: p.domain,
+        projectCount: 0,
+        parameters: getDomainParameters(p.domain)
+      };
+    }
+    domains[p.domain].projectCount++;
+  });
 
-    res.json({
-      success: true,
-      data: Object.values(domains)
-    });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: error.message,
-      code: 'DOMAINS_FAILED'
-    });
-  }
-});
+  res.json({
+    success: true,
+    data: Object.values(domains)
+  });
+}));
 
 /**
  * GET /api/magnus14/domains/:name
  * Get specific domain parameters and statistics
  */
-router.get('/domains/:name', (req, res) => {
-  try {
-    const params = getDomainParameters(req.params.name);
-    const projects = getAllProjects().filter(p => p.domain === req.params.name);
+router.get('/domains/:name', handleError(async (req, res) => {
+  const params = getDomainParameters(req.params.name);
+  const projects = getAllProjects().filter(p => p.domain === req.params.name);
 
-    res.json({
-      success: true,
-      data: {
-        domain: req.params.name,
-        parameters: params,
-        projectCount: projects.length,
-        projects: projects
-      }
-    });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: error.message,
-      code: 'DOMAIN_LOOKUP_FAILED'
-    });
-  }
-});
+  res.json({
+    success: true,
+    data: {
+      domain: req.params.name,
+      parameters: params,
+      projectCount: projects.length,
+      projects: projects
+    }
+  });
+}));
 
 /**
  * GET /api/magnus14/learning
  * Get learning system status and statistics
  */
-router.get('/learning', (req, res) => {
-  try {
-    const stats = getLearningStatistics();
+router.get('/learning', handleError(async (req, res) => {
+  const stats = getLearningStatistics();
 
-    if (!stats.success) {
-      return res.status(500).json({
-        success: false,
-        error: stats.message,
-        code: 'LEARNING_STATS_FAILED'
-      });
-    }
-
-    res.json({
-      success: true,
-      data: stats.data,
-      timestamp: stats.timestamp
-    });
-  } catch (error) {
-    res.status(500).json({
+  if (!stats.success) {
+    return res.status(500).json({
       success: false,
-      error: error.message,
+      error: stats.message,
       code: 'LEARNING_STATS_FAILED'
     });
   }
-});
+
+  res.json({
+    success: true,
+    data: stats.data,
+    timestamp: stats.timestamp
+  });
+}));
 
 /**
  * REPORT ENDPOINTS
@@ -430,30 +378,22 @@ router.get('/learning', (req, res) => {
  * GET /api/magnus14/report/:id
  * Generate full formatted report for project
  */
-router.get('/report/:id', (req, res) => {
-  try {
-    const report = generateReport(req.params.id);
+router.get('/report/:id', handleError(async (req, res) => {
+  const report = generateReport(req.params.id);
 
-    if (!report) {
-      return res.status(404).json({
-        success: false,
-        error: 'Could not generate report - project not found',
-        code: 'NOT_FOUND'
-      });
-    }
-
-    res.json({
-      success: true,
-      data: report
-    });
-  } catch (error) {
-    res.status(500).json({
+  if (!report) {
+    return res.status(404).json({
       success: false,
-      error: error.message,
-      code: 'REPORT_GENERATION_FAILED'
+      error: 'Could not generate report - project not found',
+      code: 'NOT_FOUND'
     });
   }
-});
+
+  res.json({
+    success: true,
+    data: report
+  });
+}));
 
 /**
  * STATUS ENDPOINTS
@@ -463,22 +403,15 @@ router.get('/report/:id', (req, res) => {
  * GET /api/magnus14/status
  * Get Magnus 14 system health and status
  */
-router.get('/status', (req, res) => {
-  try {
-    const status = getMagnus14Status();
+router.get('/status', handleError(async (req, res) => {
+  const status = getMagnus14Status();
 
-    res.json({
-      success: true,
-      data: status
-    });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: error.message,
-      code: 'STATUS_FAILED'
-    });
-  }
-});
+  res.json({
+    success: true,
+    data: status
+  });
+}));
+
 
 /**
  * Global error handler
@@ -500,11 +433,9 @@ export function setupMagnus14Routes(app, broadcastFn) {
   // Set the broadcaster for WebSocket events
   if (broadcastFn) {
     setBroadcaster(broadcastFn);
-    console.log('✅ Magnus 14 WebSocket broadcaster registered');
   }
 
   app.use('/api/magnus14', router);
-  console.log('✅ Magnus 14 API routes registered');
 }
 
 export default router;

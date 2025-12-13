@@ -258,6 +258,8 @@ export function generateReport(projectId) {
 
 /**
  * Get all stored projects from storage directory
+ * Synchronous version - use with caution as it blocks
+ * For status checks, use getAllProjectsCount() instead
  */
 export function getAllProjects() {
   try {
@@ -294,7 +296,28 @@ export function getAllProjects() {
 }
 
 /**
+ * Get count of projects quickly (for status endpoint)
+ * Optimized to avoid blocking on large directories
+ */
+export function getProjectsCount() {
+  try {
+    if (!existsSync(MAGNUS_14_STORAGE)) {
+      return 0;
+    }
+
+    const files = readdirSync(MAGNUS_14_STORAGE);
+    const count = files.filter(f => f.endsWith('.json') && f.startsWith('proj_')).length;
+    return count;
+  } catch (error) {
+    console.warn('Error counting projects:', error.message);
+    return 0;
+  }
+}
+
+/**
  * Get all outcomes from storage
+ * Synchronous version - use with caution as it blocks
+ * For status checks, use getOutcomesCount() instead
  */
 export function getAllOutcomes() {
   try {
@@ -332,6 +355,27 @@ export function getAllOutcomes() {
 }
 
 /**
+ * Get count of outcomes quickly (for status endpoint)
+ * Optimized to avoid blocking on large directories
+ */
+export function getOutcomesCount() {
+  try {
+    const outcomesDir = path.join(MAGNUS_14_STORAGE, 'outcomes');
+
+    if (!existsSync(outcomesDir)) {
+      return 0;
+    }
+
+    const files = readdirSync(outcomesDir);
+    const count = files.filter(f => f.endsWith('.json')).length;
+    return count;
+  } catch (error) {
+    console.warn('Error counting outcomes:', error.message);
+    return 0;
+  }
+}
+
+/**
  * Get domain-specific parameters
  */
 export function getDomainParameters(domain) {
@@ -361,14 +405,15 @@ export function getDomainParameters(domain) {
 
 /**
  * Get Magnus 14 status
+ * Optimized for quick response time using count functions
  */
 export function getMagnus14Status() {
   return {
     initialized: magnus14Instance !== null,
     learningSystemInitialized: predictionImprover !== null,
     storageAvailable: existsSync(MAGNUS_14_STORAGE),
-    projectsStored: getAllProjects().length,
-    outcomesRecorded: getAllOutcomes().length,
+    projectsStored: getProjectsCount(),
+    outcomesRecorded: getOutcomesCount(),
     timestamp: new Date().toISOString()
   };
 }
@@ -385,6 +430,8 @@ export default {
   generateReport,
   getAllProjects,
   getAllOutcomes,
+  getProjectsCount,
+  getOutcomesCount,
   getDomainParameters,
   getMagnus14Status
 };

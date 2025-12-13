@@ -58,6 +58,9 @@ class DashboardServer {
     setupApiRoutes(this.app, this.server, this.wss);
     // Setup Magnus 14 API routes with WebSocket broadcaster
     setupMagnus14Routes(this.app, this.broadcast.bind(this));
+    // Setup static files LAST (after all API routes)
+    // This prevents static middleware from intercepting API requests
+    this.setupStaticFiles();
   }
 
   /**
@@ -74,29 +77,54 @@ class DashboardServer {
         res.header('Access-Control-Allow-Origin', '*');
         res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
         res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-        
+
         if (req.method === 'OPTIONS') {
-    // Disable CSP for development (allow inline scripts)
-    this.app.use((req, res, next) => {
-      res.setHeader('Content-Security-Policy', "default-src 'self' 'unsafe-inline' 'unsafe-eval' https: wss: ws:");
-      next();
-    });
           return res.sendStatus(200);
         }
-        
+
         next();
       });
     }
 
-    // Request logging
+    // Content Security Policy (production-safe)
     this.app.use((req, res, next) => {
-      this.statistics.requests++;
-      console.log(`${new Date().toISOString()} - ${req.method} ${req.path}`);
+      res.setHeader(
+        'Content-Security-Policy',
+        "default-src 'self'; " +
+        "script-src 'self'; " +
+        "style-src 'self' 'unsafe-inline'; " +
+        "img-src 'self' data: https:; " +
+        "font-src 'self' data:; " +
+        "connect-src 'self' ws: wss:; " +
+        "frame-ancestors 'none'; " +
+        "base-uri 'self'; " +
+        "form-action 'self'"
+      );
       next();
     });
 
-    // Static files
+    // Request logging
+    this.app.use((req, res, next) => {
+      this.statistics.requests++;
+      const timestamp = new Date().toISOString();
+
+      // Log response when sent
+      res.on('finish', () => {
+        console.log(`[${timestamp}] ${req.method} ${req.path} - ${res.statusCode}`);
+      });
+
+      next();
+    });
+  }
+
+  /**
+   * Setup static files (MUST be last, after all API routes)
+   * Static middleware intercepts all requests, so it must come after API routes
+   * to prevent it from consuming API requests
+   */
+  setupStaticFiles() {
     this.app.use(express.static(this.config.staticDir));
+    console.log(`📁 Static files middleware registered (${this.config.staticDir})`);
   }
 
   /**
@@ -298,12 +326,10 @@ class DashboardServer {
       res.sendFile(path.join(this.config.staticDir, 'index.html'));
     });
 
-    // Catch-all for React Router
-    this.app.get('*', (req, res) => {
-      if (!req.path.startsWith('/api')) {
-        res.sendFile(path.join(this.config.staticDir, 'index.html'));
-      }
-    });
+    // Catch-all for React Router (must skip /api routes)
+    // This should NOT match /api/* routes - they are handled by setupApiRoutes and setupMagnus14Routes
+    // Removed this catch-all route from here to prevent it from consuming /api requests
+    // The static files middleware in setupStaticFiles() will handle everything else
   }
 
   /**
@@ -361,27 +387,72 @@ class DashboardServer {
 
   /**
    * Handle WebSocket messages from clients
+   * Enhanced logging for message validation and debugging
    */
   handleWebSocketMessage(ws, data) {
+    // 📥 Log brut du message reçu
+    console.log('📥 Message reçu (brut):', JSON.stringify(data));
+
+    // Validation de structure
+    const structureCheck = {
+      hasType: !!data.type,
+      hasId: !!data.id,
+      hasName: !!data.name
+    };
+
+    // 🔍 Vérification des champs obligatoires
+    if (!data.type) {
+      console.warn('⚠️ Message mal formé: champ "type" manquant');
+      console.warn('Structure reçue:', structureCheck);
+      return;
+    }
+
+    if (!data.id) {
+      console.warn('⚠️ Message sans identifiant (id)');
+      console.warn('type:', data.type);
+    } else {
+      console.log('🆔 Identifiant reçu:', data.id);
+    }
+
+    // ✅ Validation du champ name (pour chunks/données)
+    if (!data.name && data.type !== 'ping' && data.type !== 'subscribe' && data.type !== 'pong') {
+      console.warn('⚠️ Chunk mal formé: champ "name" manquant');
+      console.warn('Message:', data);
+    } else if (data.name) {
+      console.log('➡️ Chunk valide avec name:', data.name);
+    }
+
+    // 🔄 Traitement selon le type
     switch (data.type) {
       case 'ping':
+        console.log('🏓 Ping reçu, envoi du pong...');
         ws.send(JSON.stringify({
           type: 'pong',
-          timestamp: Date.now()
+          timestamp: Date.now(),
+          id: data.id || 'unknown'
         }));
+        console.log('✅ Pong envoyé');
         break;
 
       case 'subscribe':
+        console.log('📡 Subscription request reçue');
         // Client subscribes to specific events
         ws.subscriptions = data.events || [];
+        console.log('✅ Client abonné aux événements:', ws.subscriptions);
         ws.send(JSON.stringify({
           type: 'subscribed',
-          events: ws.subscriptions
+          events: ws.subscriptions,
+          id: data.id || 'unknown'
         }));
         break;
 
+      case 'pong':
+        console.log('🏓 Pong reçu du client');
+        break;
+
       default:
-        console.warn('Unknown WebSocket message type:', data.type);
+        console.warn('❌ Type de message inconnu:', data.type);
+        console.warn('Structure complète:', data);
     }
   }
 
