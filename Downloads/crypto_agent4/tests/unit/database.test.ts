@@ -120,7 +120,7 @@ describe('Database', () => {
     it('should handle missing policies gracefully', async () => {
       // Act & Assert
       const result = await db.getPolicy('NONEXISTENT_POLICY');
-      expect(result).toBeUndefined();
+      expect(result).toBeNull();
     });
   });
 
@@ -423,7 +423,8 @@ describe('Database', () => {
 
       // Assert
       retrieved = await db.getPolicy(policy.id);
-      expect(retrieved).toBeUndefined();
+      // getPolicy returns null when not found
+      expect(retrieved).toBeNull();
     });
   });
 });

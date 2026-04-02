@@ -83,7 +83,13 @@ describe('WalletManager', () => {
 
     it('should throw error for missing private key', async () => {
       // Arrange
-      const invalidKeyStore = new MockKeyStore();
+      const invalidKeyStore: KeyStore = {
+        initialize: async () => {}, // Don't populate keys
+        storePrivateKey: jest.fn(),
+        retrievePrivateKey: async () => { throw new Error('Private key not found'); },
+        deletePrivateKey: jest.fn(),
+        listKeys: jest.fn(async () => []),
+      };
       const invalidManager = new WalletManager(invalidKeyStore, 'base');
 
       // Act & Assert

@@ -12,9 +12,8 @@
 import { TransactionExecutor } from '../../policy-engine/executor';
 import { Database } from '../../policy-engine/db/database';
 import { WalletManager } from '../../policy-engine/wallet-manager';
-import { CoinbaseX402Adapter } from '../../policy-engine/integrations/coinbase-x402';
-import { StripeTempoAdapter } from '../../policy-engine/integrations/stripe-tempo';
 import type { TransactionRequest, TransactionPolicy, KeyStore } from '../../policy-engine/types';
+import { MockCoinbaseX402Adapter, MockStripeTempoAdapter } from './mock-adapters';
 import policiesFixture from '../fixtures/policies.json';
 import transactionsFixture from '../fixtures/transactions.json';
 
@@ -50,8 +49,8 @@ describe('TransactionExecutor', () => {
   let executor: TransactionExecutor;
   let db: Database;
   let walletManager: WalletManager;
-  let baseAdapter: CoinbaseX402Adapter;
-  let tempoAdapter: StripeTempoAdapter;
+  let baseAdapter: MockCoinbaseX402Adapter;
+  let tempoAdapter: MockStripeTempoAdapter;
   let keyStore: MockKeyStore;
 
   beforeAll(async () => {
@@ -63,8 +62,12 @@ describe('TransactionExecutor', () => {
     walletManager = new WalletManager(keyStore, 'base');
     await walletManager.initialize();
 
-    baseAdapter = new CoinbaseX402Adapter('test-key', 'http://localhost:8545');
-    tempoAdapter = new StripeTempoAdapter('test-key', 'http://localhost:8546');
+    // Use mock adapters to avoid network calls in unit tests
+    baseAdapter = new MockCoinbaseX402Adapter() as any;
+    tempoAdapter = new MockStripeTempoAdapter() as any;
+
+    await baseAdapter.initialize();
+    await tempoAdapter.initialize();
 
     executor = new TransactionExecutor(db, walletManager, baseAdapter, tempoAdapter);
 
