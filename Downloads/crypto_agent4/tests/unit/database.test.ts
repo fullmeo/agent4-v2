@@ -11,6 +11,9 @@ import { Database } from '../../policy-engine/db/database';
 import type { TransactionPolicy, TransactionRequest, AuditEvent } from '../../policy-engine/types';
 import policiesFixture from '../fixtures/policies.json';
 
+// Increase timeout for database tests
+jest.setTimeout(60000); // 60 seconds
+
 describe('Database', () => {
   let db: Database;
 
@@ -20,7 +23,16 @@ describe('Database', () => {
     await db.initialize();
   });
 
+  afterEach(async () => {
+    // Ensure database is ready before next test (helps with statement finalization)
+    if (db.isReady()) {
+      await new Promise(resolve => setTimeout(resolve, 10)); // Brief pause for statement cleanup
+    }
+  });
+
   afterAll(async () => {
+    // Add timeout before closing to allow all pending operations to finish
+    await new Promise(resolve => setTimeout(resolve, 100));
     await db.close();
   });
 

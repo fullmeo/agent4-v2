@@ -45,6 +45,9 @@ class MockKeyStore implements KeyStore {
   }
 }
 
+// Increase timeout for this test suite due to RPC polling delays
+jest.setTimeout(120000); // 120 seconds
+
 describe('TransactionExecutor', () => {
   let executor: TransactionExecutor;
   let db: Database;
@@ -75,7 +78,16 @@ describe('TransactionExecutor', () => {
     await db.createPolicy(policiesFixture.policyCodeReview as TransactionPolicy);
   });
 
+  afterEach(async () => {
+    // Ensure database is ready before clearing (helps with statement finalization)
+    if (db.isReady()) {
+      await new Promise(resolve => setTimeout(resolve, 10)); // Brief pause for statement cleanup
+    }
+  });
+
   afterAll(async () => {
+    // Add timeout before closing to allow all pending operations to finish
+    await new Promise(resolve => setTimeout(resolve, 100));
     await db.close();
   });
 

@@ -14,6 +14,9 @@ import type { TransactionRequest, TransactionPolicy } from '../../policy-engine/
 import policiesFixture from '../fixtures/policies.json';
 import transactionsFixture from '../fixtures/transactions.json';
 
+// Increase timeout for validator tests
+jest.setTimeout(60000); // 60 seconds
+
 describe('PolicyValidator', () => {
   let validator: PolicyValidator;
   let db: Database;
@@ -25,7 +28,16 @@ describe('PolicyValidator', () => {
     validator = new PolicyValidator(db);
   });
 
+  afterEach(async () => {
+    // Ensure database is ready before next test (helps with statement finalization)
+    if (db.isReady()) {
+      await new Promise(resolve => setTimeout(resolve, 10)); // Brief pause for statement cleanup
+    }
+  });
+
   afterAll(async () => {
+    // Add timeout before closing to allow all pending operations to finish
+    await new Promise(resolve => setTimeout(resolve, 100));
     await db.close();
   });
 

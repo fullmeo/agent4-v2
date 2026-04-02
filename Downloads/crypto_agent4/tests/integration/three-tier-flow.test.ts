@@ -11,6 +11,9 @@ import { Agent4Orchestrator } from '../../policy-engine/agent4-orchestrator';
 import type { PolicyEngineConfig, TransactionRequest } from '../../policy-engine/types';
 import policiesFixture from '../fixtures/policies.json';
 
+// Increase timeout for integration tests (RPC polling delays)
+jest.setTimeout(120000); // 120 seconds
+
 describe('Three-Tier Transaction Flow', () => {
   let orchestrator: Agent4Orchestrator;
   let config: PolicyEngineConfig;

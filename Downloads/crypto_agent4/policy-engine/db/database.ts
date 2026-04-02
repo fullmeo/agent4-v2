@@ -48,10 +48,13 @@ export class Database {
         driver: sqlite3.Database,
       });
 
-      // Enable foreign keys
+      // Enable foreign keys and optimize for tests
       await this.db.exec('PRAGMA foreign_keys = ON;');
-      await this.db.exec('PRAGMA journal_mode = WAL;');
-      await this.db.exec('PRAGMA busy_timeout = 5000;');
+      // Use DELETE journal mode for in-memory DBs (more compatible with statement cleanup)
+      const journalMode = this.dbPath === ':memory:' ? 'DELETE' : 'WAL';
+      await this.db.exec(`PRAGMA journal_mode = ${journalMode};`);
+      // Increase busy timeout for statement finalization
+      await this.db.exec('PRAGMA busy_timeout = 10000;');
 
       // Load and execute schema
       // Try multiple paths to support both src and compiled dist
@@ -116,14 +119,38 @@ export class Database {
   }
 
   /**
-   * Close database connection
+   * Close database connection with proper cleanup
    */
   async close(): Promise<void> {
     if (this.db) {
-      await this.db.close();
-      this.db = null;
-      this.isInitialized = false;
-      logger.info('Database connection closed');
+      try {
+        // Try to close with retry logic for unfinalized statements
+        let retries = 3;
+        while (retries > 0) {
+          try {
+            await this.db.close();
+            break;
+          } catch (err: any) {
+            if (err.message?.includes('SQLITE_BUSY') && retries > 1) {
+              logger.warn(`Database close failed (SQLite busy), retrying... (${retries - 1} retries left)`);
+              // Wait and retry
+              await new Promise(resolve => setTimeout(resolve, 100));
+              retries--;
+            } else {
+              throw err;
+            }
+          }
+        }
+        this.db = null;
+        this.isInitialized = false;
+        logger.info('Database connection closed successfully');
+      } catch (error) {
+        logger.error('Error closing database connection', { error });
+        // Force cleanup even if close failed
+        this.db = null;
+        this.isInitialized = false;
+        throw error;
+      }
     }
   }
 
