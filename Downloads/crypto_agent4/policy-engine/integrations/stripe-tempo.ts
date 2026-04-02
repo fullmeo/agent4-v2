@@ -53,8 +53,9 @@ export class StripeTempoAdapter implements WalletAdapter {
 
       // Test RPC connection
       const result = await this.rpcCall('eth_chainId', []);
+      const chainId = parseInt(result as string, 16);
 
-      logger.info(`[StripeTempo] ✅ Connected to Tempo (chain ID: ${result})`);
+      logger.info(`[StripeTempo] ✅ Connected to Tempo (chain ID: ${chainId})`);
       this.connected = true;
     } catch (error) {
       logger.error(`[StripeTempo] Connection failed`, { error });
@@ -83,7 +84,7 @@ export class StripeTempoAdapter implements WalletAdapter {
   async getBalance(address: string): Promise<number> {
     try {
       const result = await this.rpcCall('eth_getBalance', [address, 'latest']);
-      const balanceWei = BigInt(result);
+      const balanceWei = BigInt(result as string);
       const balanceEth = Number(balanceWei) / 1e18;
 
       // Convert to EUR (1 TOKEN = 1 EUR on Tempo)
@@ -164,14 +165,23 @@ export class StripeTempoAdapter implements WalletAdapter {
         };
       }
 
-      const status = receipt.status === '0x1' ? 'confirmed' : 'failed';
+      const receiptObj = receipt as any;
+
+      // Transaction is confirmed
+      const status = receiptObj.status === '0x1' ? 'confirmed' : 'failed';
+
+      // Calculate confirmations from current block
+      const currentBlock = await this.rpcCall('eth_blockNumber', []);
+      const currentBlockNum = parseInt(currentBlock as string, 16);
+      const receiptBlockNum = parseInt(receiptObj.blockNumber as string, 16);
+      const confirmations = Math.max(0, currentBlockNum - receiptBlockNum + 1);
 
       return {
         txHash,
         status: status as any,
-        blockNumber: parseInt(receipt.blockNumber, 16),
-        confirmations: receipt.confirmations || 1,
-        gasUsed: parseInt(receipt.gasUsed, 16),
+        blockNumber: receiptBlockNum,
+        confirmations,
+        gasUsed: parseInt(receiptObj.gasUsed as string, 16),
       };
     } catch (error) {
       logger.error(`[StripeTempo] Failed to get transaction status`, { error });
@@ -230,7 +240,7 @@ export class StripeTempoAdapter implements WalletAdapter {
   async estimateGasFee(amount: number): Promise<number> {
     try {
       const gasPriceWei = await this.rpcCall('eth_gasPrice', []);
-      const gasPriceGwei = parseInt(gasPriceWei, 16) / 1e9;
+      const gasPriceGwei = parseInt(gasPriceWei as string, 16) / 1e9;
 
       const gasUnits = 21000;
       const gasETH = (gasUnits * gasPriceGwei) / 1e9;
@@ -285,45 +295,78 @@ export class StripeTempoAdapter implements WalletAdapter {
   // ========================================================================
 
   /**
-   * Make JSON-RPC call to Tempo node
+   * Make JSON-RPC call to Tempo node (real blockchain integration)
+   * Uses fetch to communicate with Stripe Tempo RPC endpoint
    */
-  private async rpcCall(method: string, params: any[]): Promise<any> {
-    try {
-      const payload = {
-        jsonrpc: '2.0',
-        id: Math.random(),
-        method,
-        params,
-      };
+  private async rpcCall(
+    method: string,
+    params: any[],
+    retries: number = 3,
+    retryDelay: number = 1000
+  ): Promise<any> {
+    let lastError: Error | null = null;
 
-      logger.debug(`[StripeTempo] RPC call: ${method}`);
+    for (let attempt = 0; attempt < retries; attempt++) {
+      try {
+        const payload = {
+          jsonrpc: '2.0',
+          id: Math.random(),
+          method,
+          params,
+        };
 
-      // Mock responses for Phase 1
-      if (method === 'eth_chainId') {
-        return '0xtemporpc'; // Tempo chain ID
+        logger.debug(`[StripeTempo] RPC call: ${method} (attempt ${attempt + 1}/${retries})`);
+
+        // Make real HTTP request to RPC endpoint
+        const response = await fetch(this.rpcUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(payload),
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+
+        const result = (await response.json()) as any;
+
+        // Handle JSON-RPC errors
+        if (result.error) {
+          logger.warn(`[StripeTempo] RPC error: ${result.error.message}`, {
+            code: result.error.code,
+            data: result.error.data,
+          });
+          throw new Error(`RPC Error ${result.error.code}: ${result.error.message}`);
+        }
+
+        // Success
+        if (result.result !== undefined) {
+          logger.debug(`[StripeTempo] RPC response: ${method} = ${JSON.stringify(result.result).slice(0, 100)}`);
+          return result.result;
+        }
+
+        // Null result is valid (e.g., for pending receipts)
+        return result.result;
+      } catch (error) {
+        lastError = error as Error;
+        logger.warn(`[StripeTempo] RPC attempt ${attempt + 1} failed: ${(error as Error).message}`);
+
+        // Don't retry on last attempt
+        if (attempt < retries - 1) {
+          logger.debug(`[StripeTempo] Retrying in ${retryDelay}ms...`);
+          await new Promise(resolve => setTimeout(resolve, retryDelay));
+          // Exponential backoff: increase delay for next attempt
+          retryDelay *= 2;
+        }
       }
-
-      if (method === 'eth_gasPrice') {
-        return '0x' + (100000000).toString(16); // 0.1 gwei (lower than Base)
-      }
-
-      if (method === 'eth_getBalance') {
-        return '0x' + (10e18).toString(16); // 10 tokens
-      }
-
-      if (method === 'eth_sendRawTransaction') {
-        return '0x' + Math.random().toString(16).slice(2);
-      }
-
-      if (method === 'eth_getTransactionReceipt') {
-        return null; // Still pending
-      }
-
-      return null;
-    } catch (error) {
-      logger.error(`[StripeTempo] RPC call failed`, { error });
-      throw error;
     }
+
+    // All retries exhausted
+    const errorMsg = `RPC call failed after ${retries} attempts: ${lastError?.message}`;
+    logger.error(`[StripeTempo] ${errorMsg}`, { method, retries });
+    throw new Error(errorMsg);
   }
 }
 

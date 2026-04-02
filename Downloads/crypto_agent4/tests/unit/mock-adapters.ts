@@ -180,4 +180,20 @@ export class MockStripeTempoAdapter implements WalletAdapter {
   async estimateGasFee(_amount: number): Promise<number> {
     return 0.0005; // Mock: 0.0005 EUR (cheaper than Base)
   }
+
+  /**
+   * Convert fiat currency to USDC (Stripe Tempo gateway feature)
+   */
+  async convertCurrencyToUSDC(amount: number, currency: 'EUR' | 'USD' | 'USDC' = 'EUR'): Promise<number> {
+    let amountInUsd = amount;
+
+    // Convert to USD
+    if (currency === 'EUR') {
+      amountInUsd = amount * 1.1; // 1 EUR ≈ 1.1 USD (placeholder)
+    } else if (currency === 'USDC') {
+      return amount; // Already USDC
+    }
+
+    return amountInUsd;
+  }
 }
