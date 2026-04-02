@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(head -20 echo \"\" echo \"Untracked files \\(sample\\):\" git status --porcelain)",
+      "Bash(xargs echo:*)"
+    ]
+  }
+}

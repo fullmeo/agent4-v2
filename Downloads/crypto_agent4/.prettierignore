@@ -1,0 +1,7 @@
+node_modules/
+dist/
+AGENT4_PHASE1_CLI_MANIFEST.ts
+01_types_index.ts
+03_database.ts
+agent4-phase1-generate.sh
+.claude/
