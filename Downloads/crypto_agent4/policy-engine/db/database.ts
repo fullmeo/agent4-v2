@@ -54,34 +54,61 @@ export class Database {
       await this.db.exec('PRAGMA busy_timeout = 5000;');
 
       // Load and execute schema
-      const schemaPath = path.join(__dirname, 'schema.sql');
+      // Try multiple paths to support both src and compiled dist
+      let schemaPath = path.join(__dirname, 'schema.sql');
+      if (!fs.existsSync(schemaPath)) {
+        // Fallback: look in the source directory (for tests running from dist)
+        schemaPath = path.join(__dirname, '..', '..', 'policy-engine', 'db', 'schema.sql');
+      }
+      if (!fs.existsSync(schemaPath)) {
+        // Last resort: look relative to project root
+        schemaPath = path.join(process.cwd(), 'policy-engine', 'db', 'schema.sql');
+      }
+
+      logger.debug(`[Database] Loading schema from: ${schemaPath}`);
       const schema = fs.readFileSync(schemaPath, 'utf-8');
 
+      // Remove multi-line comments from schema
+      let cleanedSchema = schema
+        .replace(/\/\*[\s\S]*?\*\//g, '') // Remove /* ... */ comments
+        .replace(/--.*$/gm, ''); // Remove -- comments
+
       // Split by semicolons and execute each statement
-      const statements = schema
+      const statements = cleanedSchema
         .split(';')
         .map(s => s.trim())
-        .filter(s => s && !s.startsWith('--') && !s.startsWith('/*'));
+        .filter(s => s && s.length > 0);
 
+      logger.debug(`[Database] Executing ${statements.length} schema statements...`);
+      let successCount = 0;
       for (const statement of statements) {
         try {
           await this.db.exec(statement);
+          successCount++;
         } catch (err) {
-          // Skip errors (e.g., CREATE TABLE IF NOT EXISTS)
-          logger.debug(`Schema statement skipped: ${statement.substring(0, 50)}...`);
+          // Log error but continue (CREATE TABLE IF NOT EXISTS may fail)
+          const errMsg = (err as any)?.message || 'Unknown error';
+          if (!errMsg.includes('already exists')) {
+            logger.warn(`Schema error for: ${statement.substring(0, 60)}...`, { error: errMsg });
+          }
         }
       }
+      logger.info(`[Database] Schema loaded: ${successCount}/${statements.length} statements executed`);
 
       this.isInitialized = true;
       logger.info('✅ Database initialized successfully');
 
-      // Log initialization in audit trail
-      await this.appendAuditLog({
-        eventType: 'WALLET_INITIALIZED',
-        timestamp: new Date().toISOString(),
-        userContext: 'system',
-        eventData: { dbPath: this.dbPath },
-      });
+      // Log initialization in audit trail (only if tables exist)
+      try {
+        await this.appendAuditLog({
+          eventType: 'WALLET_INITIALIZED',
+          timestamp: new Date().toISOString(),
+          userContext: 'system',
+          eventData: { dbPath: this.dbPath },
+        });
+      } catch (err) {
+        logger.warn('Could not write to audit log (table may not exist yet)', { error: err });
+      }
     } catch (error) {
       logger.error('❌ Failed to initialize database', { error });
       throw error;
@@ -619,10 +646,11 @@ export class Database {
    */
   async clearDatabase(): Promise<void> {
     if (!this.db) return;
-    await this.db.run('DELETE FROM policies');
-    await this.db.run('DELETE FROM transactions');
+    await this.db.run('DELETE FROM transaction_records');
     await this.db.run('DELETE FROM escalations');
+    await this.db.run('DELETE FROM policies');
     await this.db.run('DELETE FROM audit_log');
+    // Note: Keep the order to respect foreign keys (delete child records first)
   }
 
   /**
