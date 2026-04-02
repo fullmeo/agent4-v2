@@ -1,0 +1,95 @@
+{
+  "policyCodeReview": {
+    "id": "POL_PAY_AGENT_B_CODE_REVIEW",
+    "name": "Agent B Code Review Payment",
+    "payer": "agent4@meta-dev.local",
+    "payee": "agent_b@meta-dev.local",
+    "authorizedBy": "serigne@meta-dev.local",
+    "approvalDate": "2026-01-15T10:00:00Z",
+    "validFrom": "2026-01-15T10:00:00Z",
+    "validUntil": "2026-12-31T23:59:59Z",
+    "maxPerTransaction": 0.50,
+    "maxPerDay": 5.00,
+    "maxPerMonth": 50.00,
+    "reason": "Payment for code review services",
+    "riskLevel": "low",
+    "autoRenew": false,
+    "createdAt": "2026-01-15T10:00:00Z",
+    "lastModified": "2026-01-15T10:00:00Z",
+    "isActive": true
+  },
+
+  "policyStripePayment": {
+    "id": "POL_STRIPE_API_FEES",
+    "name": "Stripe API Fee Payment",
+    "payer": "agent4@meta-dev.local",
+    "payee": "stripe_api_service",
+    "authorizedBy": "serigne@meta-dev.local",
+    "approvalDate": "2026-01-01T00:00:00Z",
+    "validFrom": "2026-01-01T00:00:00Z",
+    "validUntil": null,
+    "maxPerTransaction": 1.00,
+    "maxPerDay": 10.00,
+    "maxPerMonth": 100.00,
+    "reason": "Automated payment for Stripe API usage",
+    "riskLevel": "medium",
+    "autoRenew": true,
+    "createdAt": "2026-01-01T00:00:00Z",
+    "lastModified": "2026-01-01T00:00:00Z",
+    "isActive": true
+  },
+
+  "policyExpired": {
+    "id": "POL_EXPIRED_TEST",
+    "name": "Expired Test Policy",
+    "payer": "agent4@meta-dev.local",
+    "payee": "test@meta-dev.local",
+    "authorizedBy": "serigne@meta-dev.local",
+    "approvalDate": "2025-01-01T00:00:00Z",
+    "validFrom": "2025-01-01T00:00:00Z",
+    "validUntil": "2025-12-31T23:59:59Z",
+    "maxPerTransaction": 0.10,
+    "maxPerDay": 1.00,
+    "maxPerMonth": 10.00,
+    "reason": "Test expired policy",
+    "riskLevel": "low",
+    "autoRenew": false,
+    "createdAt": "2025-01-01T00:00:00Z",
+    "lastModified": "2025-01-01T00:00:00Z",
+    "isActive": false
+  },
+
+  "policyConditional": {
+    "id": "POL_CONDITIONAL_PAYMENT",
+    "name": "Conditional Payment Policy",
+    "payer": "agent4@meta-dev.local",
+    "payee": "conditional_payee@meta-dev.local",
+    "authorizedBy": "serigne@meta-dev.local",
+    "approvalDate": "2026-02-01T00:00:00Z",
+    "validFrom": "2026-02-01T00:00:00Z",
+    "validUntil": null,
+    "maxPerTransaction": 0.25,
+    "maxPerDay": 2.50,
+    "maxPerMonth": 25.00,
+    "triggerCondition": {
+      "type": "simple",
+      "field": "time.hour",
+      "operator": ">=",
+      "value": 9
+    },
+    "blockedConditions": [
+      {
+        "type": "simple",
+        "field": "day.name",
+        "operator": "in",
+        "value": ["Saturday", "Sunday"]
+      }
+    ],
+    "reason": "Payment only during business hours",
+    "riskLevel": "low",
+    "autoRenew": true,
+    "createdAt": "2026-02-01T00:00:00Z",
+    "lastModified": "2026-02-01T00:00:00Z",
+    "isActive": true
+  }
+}

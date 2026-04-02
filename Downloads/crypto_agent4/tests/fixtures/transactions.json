@@ -1,0 +1,75 @@
+{
+  "simplePayment": {
+    "from": "agent4@meta-dev.local",
+    "to": "agent_b@meta-dev.local",
+    "amount": 0.25,
+    "currency": "EUR",
+    "reason": "code_review",
+    "preferredBlockchain": "base"
+  },
+
+  "smallPayment": {
+    "from": "agent4@meta-dev.local",
+    "to": "agent_b@meta-dev.local",
+    "amount": 0.05,
+    "currency": "EUR",
+    "reason": "testing_fee"
+  },
+
+  "largePayment": {
+    "from": "agent4@meta-dev.local",
+    "to": "stripe_api_service",
+    "amount": 5.00,
+    "currency": "EUR",
+    "reason": "api_usage_fees"
+  },
+
+  "exceedsLimit": {
+    "from": "agent4@meta-dev.local",
+    "to": "agent_b@meta-dev.local",
+    "amount": 10.00,
+    "currency": "EUR",
+    "reason": "exceeds_single_transaction_limit"
+  },
+
+  "usdPayment": {
+    "from": "agent4@meta-dev.local",
+    "to": "agent_c@meta-dev.local",
+    "amount": 0.50,
+    "currency": "USD",
+    "reason": "international_payment"
+  },
+
+  "usdcPayment": {
+    "from": "agent4@meta-dev.local",
+    "to": "blockchain_service",
+    "amount": 1.00,
+    "currency": "USDC",
+    "reason": "stablecoin_payment",
+    "preferredBlockchain": "tempo"
+  },
+
+  "missingPayee": {
+    "from": "agent4@meta-dev.local",
+    "to": "",
+    "amount": 0.10,
+    "currency": "EUR",
+    "reason": "invalid_payee"
+  },
+
+  "zeroAmount": {
+    "from": "agent4@meta-dev.local",
+    "to": "agent_b@meta-dev.local",
+    "amount": 0,
+    "currency": "EUR",
+    "reason": "zero_amount"
+  },
+
+  "negativeAmount": {
+    "from": "agent4@meta-dev.local",
+    "to": "agent_b@meta-dev.local",
+    "amount": -0.50,
+    "currency": "EUR",
+    "reason": "negative_amount"
+  }
+}
