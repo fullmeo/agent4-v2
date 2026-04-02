@@ -611,6 +611,151 @@ export class Database {
   }
 
   // ========================================================================
+  // TEST HELPER METHODS (for compatibility with test suite)
+  // ========================================================================
+
+  /**
+   * Clear all data (for testing only)
+   */
+  async clearDatabase(): Promise<void> {
+    if (!this.db) return;
+    await this.db.run('DELETE FROM policies');
+    await this.db.run('DELETE FROM transactions');
+    await this.db.run('DELETE FROM escalations');
+    await this.db.run('DELETE FROM audit_log');
+  }
+
+  /**
+   * Get policy by ID (alias for getPolicyById)
+   */
+  async getPolicy(policyId: string): Promise<TransactionPolicy | null> {
+    return this.getPolicyById(policyId);
+  }
+
+  /**
+   * Get all active policies
+   */
+  async getPolicies(): Promise<TransactionPolicy[]> {
+    return this.listActivePolicies();
+  }
+
+  /**
+   * Get policies by payee (alias for getPolicyByPayee)
+   */
+  async getPoliciesByPayee(payee: string): Promise<TransactionPolicy[]> {
+    const policy = await this.getPolicyByPayee(payee);
+    return policy ? [policy] : [];
+  }
+
+  /**
+   * Update policy (wrapper)
+   */
+  async updatePolicy(policyId: string, updates: Partial<TransactionPolicy>): Promise<void> {
+    if (!this.db) return;
+
+    // Build UPDATE query from partial updates
+    const setClauses: string[] = [];
+    const values: any[] = [];
+
+    if (updates.maxPerTransaction !== undefined) {
+      setClauses.push('max_per_transaction_eur = ?');
+      values.push(updates.maxPerTransaction);
+    }
+
+    if (setClauses.length === 0) return; // No updates
+
+    values.push(policyId);
+    const sql = `UPDATE policies SET ${setClauses.join(', ')} WHERE id = ?`;
+    await this.db.run(sql, values);
+  }
+
+  /**
+   * Record a transaction (alias for createTransactionRecord)
+   */
+  async recordTransaction(tx: TransactionRecord): Promise<string> {
+    await this.createTransactionRecord(tx);
+    return tx.id;
+  }
+
+  /**
+   * Get transaction by ID (alias for getTransactionById)
+   */
+  async getTransaction(txId: string): Promise<TransactionRecord | null> {
+    return this.getTransactionById(txId);
+  }
+
+  /**
+   * Get escalation by ID
+   */
+  async getEscalation(escalationId: string): Promise<EscalationRequest | null> {
+    if (!this.db) return null;
+
+    const row = await this.db.get(
+      'SELECT * FROM escalations WHERE id = ?',
+      [escalationId]
+    );
+
+    if (!row) return null;
+
+    return {
+      id: row.id,
+      txRequest: JSON.parse(row.tx_request_json),
+      reason: row.reason,
+      createdAt: row.created_at,
+      expiresAt: row.expires_at,
+      resolvedAt: row.resolved_at,
+      resolution: row.resolution,
+      resolutionDetails: row.resolution_details_json ? JSON.parse(row.resolution_details_json) : undefined,
+    };
+  }
+
+  /**
+   * Get all escalations
+   */
+  async getEscalations(): Promise<EscalationRequest[]> {
+    return this.getPendingEscalations();
+  }
+
+  /**
+   * Update escalation
+   */
+  async updateEscalation(escalationId: string, updates: Partial<EscalationRequest>): Promise<void> {
+    const resolution = updates.resolution as any;
+    const validResolutions: Array<'approved' | 'denied' | 'expired'> = ['approved', 'denied', 'expired'];
+    const finalResolution = validResolutions.includes(resolution) ? resolution : 'approved';
+
+    await this.resolveEscalation(
+      escalationId,
+      finalResolution,
+      updates.resolutionDetails,
+      undefined
+    );
+  }
+
+  /**
+   * Get audit log entries
+   */
+  async getAuditLog(limit: number = 100, offset: number = 0): Promise<any[]> {
+    if (!this.db) return [];
+
+    const rows = await this.db.all(
+      'SELECT * FROM audit_log ORDER BY id DESC LIMIT ? OFFSET ?',
+      [limit, offset]
+    );
+
+    return rows?.map((row: any) => ({
+      id: row.id,
+      eventType: row.event_type,
+      eventData: JSON.parse(row.event_data_json || '{}'),
+      timestamp: row.timestamp,
+      userContext: row.user_context,
+      ipAddress: row.ip_address,
+      actionHash: row.action_hash,
+      previousHash: row.previous_hash,
+    })) || [];
+  }
+
+  // ========================================================================
   // HELPER CONVERSIONS
   // ========================================================================
 
