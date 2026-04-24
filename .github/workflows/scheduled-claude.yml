@@ -1,0 +1,132 @@
+name: Scheduled Claude Execution
+
+on:
+  schedule:
+    # Daily at 02:00 UTC
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      task:
+        description: 'Task to execute'
+        required: true
+        default: 'full'
+        type: choice
+        options:
+          - full
+          - security
+          - quality
+          - optimize
+
+env:
+  NODE_VERSION: '18.x'
+
+jobs:
+  scheduled-analysis:
+    name: Claude Analysis & Security
+    runs-on: ubuntu-latest
+    outputs:
+      report_path: ${{ steps.report.outputs.path }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Claude analyze
+        if: ${{ github.event.inputs.task == 'full' || github.event.inputs.task == '' || github.event.inputs.task == 'quality' }}
+        run: node claude-cli.js analyze
+        continue-on-error: true
+
+      - name: Run Claude security audit
+        if: ${{ github.event.inputs.task == 'full' || github.event.inputs.task == '' || github.event.inputs.task == 'security' }}
+        run: node claude-cli.js security
+        continue-on-error: true
+
+      - name: Run Claude review
+        if: ${{ github.event.inputs.task == 'full' || github.event.inputs.task == '' || github.event.inputs.task == 'quality' }}
+        run: node claude-cli.js review
+        continue-on-error: true
+
+      - name: Run Claude optimize
+        if: ${{ github.event.inputs.task == 'full' || github.event.inputs.task == '' || github.event.inputs.task == 'optimize' }}
+        run: node claude-cli.js optimize
+        continue-on-error: true
+
+      - name: Generate session report
+        id: report
+        run: |
+          REPORT_PATH="claude-schedule-report-$(date +%Y%m%d-%H%M%S).json"
+          node -e "
+            const fs = require('fs');
+            const report = {
+              timestamp: new Date().toISOString(),
+              trigger: '${{ github.event_name }}',
+              task: '${{ github.event.inputs.task || 'full' }}',
+              branch: '${{ github.ref_name }}',
+              runId: '${{ github.run_id }}',
+              status: 'completed'
+            };
+            fs.writeFileSync('$REPORT_PATH', JSON.stringify(report, null, 2));
+            console.log('Report written:', '$REPORT_PATH');
+          "
+          echo "path=$REPORT_PATH" >> $GITHUB_OUTPUT
+
+      - name: Upload report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: claude-schedule-report-${{ github.run_id }}
+          path: claude-schedule-report-*.json
+          retention-days: 30
+
+  scheduled-quality:
+    name: Code Quality Check
+    runs-on: ubuntu-latest
+    if: ${{ github.event.inputs.task == 'full' || github.event.inputs.task == '' || github.event.inputs.task == 'quality' }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: ESLint check
+        run: npx eslint . --ext .js,.html --max-warnings 0
+        continue-on-error: true
+
+      - name: Prettier check
+        run: npx prettier --check "**/*.{js,html,css,json,md}"
+        continue-on-error: true
+
+  notification:
+    name: Run Summary
+    runs-on: ubuntu-latest
+    needs: [scheduled-analysis, scheduled-quality]
+    if: always()
+    steps:
+      - name: Print summary
+        run: |
+          echo "## Scheduled Claude Execution Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Field | Value |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|---|" >> $GITHUB_STEP_SUMMARY
+          echo "| Trigger | ${{ github.event_name }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Task | ${{ github.event.inputs.task || 'full (scheduled)' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Branch | ${{ github.ref_name }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Run ID | ${{ github.run_id }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Analysis job | ${{ needs.scheduled-analysis.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Quality job | ${{ needs.scheduled-quality.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Scheduled execution completed at $(date -u)." >> $GITHUB_STEP_SUMMARY

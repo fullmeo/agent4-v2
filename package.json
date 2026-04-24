@@ -50,7 +50,10 @@
     "glyph:generate": "node glyph-cli.js generate",
     "glyph:list": "node glyph-cli.js list",
     "glyph:batch": "node glyph-cli.js batch",
-    "glyph:preview": "node glyph-cli.js preview"
+    "glyph:preview": "node glyph-cli.js preview",
+    "schedule:start": "node claude-scheduler.js",
+    "schedule:run": "node claude-scheduler.js --run-now",
+    "schedule:status": "node claude-scheduler.js --status"
   },
   "repository": {
     "type": "git",
@@ -78,6 +81,7 @@
     "serve": "^14.2.1"
   },
   "dependencies": {
+    "node-cron": "^3.0.3",
     "web3": "^4.3.0"
   }
 }
